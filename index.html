@@ -77,6 +77,8 @@ button:focus-visible{outline:3px solid var(--diss);outline-offset:2px}
 /* the rings as the chart draws them: called = filled, with an ink ring; missed = hollow */
 .ring{width:15px;height:15px;border-radius:50%;display:inline-block;background:var(--bg);border:2.5px solid var(--merge)}
 .ring.on{background:var(--merge);border-color:var(--ink)}
+.ring.d{border-color:var(--diss)}
+.ring.on.d{background:var(--diss);border-color:var(--ink)}
 
 /* numerals */
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;border-top:2px solid var(--ink)}
@@ -220,7 +222,7 @@ footer{font-size:14px;color:var(--mute);text-wrap:balance}
     <b>60 s forecast</b>
     <p><span><i class="sw" style="background:var(--merge)"></i>merge</span><span><i class="sw" style="background:var(--diss)"></i>dissipate</span><span><i class="sw" style="background:var(--stay)"></i>remain</span></p>
     <b>Actual event</b>
-    <p><span><i class="ring on"></i>called in time</span><span><i class="ring"></i>missed</span></p>
+    <p><span><i class="ring on"></i>merge, called in time</span><span><i class="ring on d"></i>dissipation, called in time</span><span><i class="ring"></i><i class="ring d"></i>missed</span></p>
   </div>
 
   <div class="res" id="res" hidden>
