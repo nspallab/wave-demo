@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Traffic Wave Forecast Demo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+[hidden]{display:none!important}
+/* VOICE work: a course-project demo shown to classmates and a professor
+   IDEA a traffic-control monitor: the real time-space diagram with the model's alarms lighting up live
+   PICTURE the speed map of Nov 29 2022 lane 4, waves as lines, a moving clock line, coloured forecast dots
+   COLOUR white ground, Illinois navy ink, orange = merge alarm, teal = fade alarm, grey = remain
+   TYPE Source Serif 4 title + Source Sans 3 text (same as the deck)
+   LAYOUT laptop: title row, full-width diagram, controls, then wave detail beside the scoreboard; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1524);--ink:light-dark(#13294b,#e8edf5);--ink2:light-dark(#5a677a,#9aa8bd);--rule:light-dark(#dce2ea,#26334a);--panel:light-dark(#f3f6fa,#141f33);--merge:#ff5f05;--diss:light-dark(#0f9d8a,#2cc7b0);--rem:light-dark(#8a96a8,#7d8aa0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(18px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+h1{font:600 clamp(28px,4vw,44px)/1.08 "Source Serif 4",Georgia,serif;letter-spacing:-.02em;margin:0 0 6px}
+.lede{color:var(--ink2);margin:0;max-width:70ch}
+.head{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--ink2)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.ramp{display:inline-block;width:70px;height:10px;border-radius:2px;background:linear-gradient(90deg,#0b2b52,#257de0,#a9cdf5,#fff);border:1px solid var(--rule);margin:0 6px;vertical-align:-1px}
+.fig{position:relative;height:clamp(300px,48vw,520px);margin-top:16px;border-radius:6px;overflow:hidden;background:#0b2b52;cursor:crosshair}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.clock{position:absolute;top:10px;left:12px;background:rgba(11,20,40,.78);color:#fff;font-weight:700;padding:4px 10px;border-radius:4px;font-variant-numeric:tabular-nums;pointer-events:none}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);margin-top:4px;font-variant-numeric:tabular-nums}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:14px}
+button{font:600 15px "Source Sans 3",sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px;min-height:40px;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--ink2)}button:focus-visible,input:focus-visible{outline:2px solid var(--merge);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:inline-flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
+#slider{flex:1 1 260px;accent-color:var(--merge);height:40px}
+.lab{font-size:14px;color:var(--ink2)}
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;margin-top:22px}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:16px 18px}
+.card h2{font-size:18px;margin:0 0 2px}
+.card p{margin:0;color:var(--ink2);font-size:15px}
+#wfig{position:relative;height:200px;margin-top:10px}#wfig svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px "Source Sans 3",sans-serif;fill:var(--ink2);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:14px;margin-top:12px}
+.stat b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat span{font-size:14px;color:var(--ink2)}
+.note{font-size:13px;color:var(--ink2);margin-top:14px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+
+<div class="band">
+  <div class="head">
+    <div>
+      <h1>Will this wave merge?</h1>
+      <p class="lede">A real morning WIG never saw in training: I-24 westbound, lane 4, Nov 29 2022. Press play and watch each wave's forecast for the next 60 s. Tap a wave to see its story.</p>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--merge)"></i>Forecast: merge</span>
+      <span><i style="background:var(--diss)"></i>dissipate</span>
+      <span><i style="background:var(--rem)"></i>remain</span>
+      <span>slow<span class="ramp"></span>fast</span>
+    </div>
+  </div>
+  <div class="fig" id="fig"><canvas id="cv"></canvas><div class="clock" id="clock">7:05:00</div></div>
+  <div class="axis"><span>7:05</span><span>time of day →</span><span>7:55</span></div>
+  <div class="ctrl">
+    <button id="play" aria-pressed="false">▶ Play</button>
+    <input id="slider" type="range" min="0" max="3000" step="1" value="0" aria-label="Time">
+    <div class="seg" role="group" aria-label="Model">
+      <button data-m="0" aria-pressed="true">WIG</button><button data-m="1" aria-pressed="false">GRU</button><button data-m="2" aria-pressed="false">Logistic reg.</button>
+    </div>
+    <label class="lab"><input type="checkbox" id="fut"> show future</label>
+  </div>
+  <div class="cols">
+    <div class="card">
+      <h2 id="wt">Selected wave</h2>
+      <p id="ws">Tap a wave in the diagram.</p>
+      <div id="wfig"><svg id="wsvg"></svg></div>
+      <div class="legend" style="margin-top:6px"><span><i style="background:var(--merge)"></i>P(merge)</span><span><i style="background:var(--diss)"></i>P(dissipate)</span><span><i style="background:var(--rule);border-radius:2px"></i>last minute before the event</span></div>
+    </div>
+    <div class="card">
+      <h2>So far in this window</h2>
+      <p id="sm">Model: WIG</p>
+      <div class="stats">
+        <div class="stat"><b id="s1">–</b><span>merging waves warned</span></div>
+        <div class="stat"><b id="s2">–</b><span>median warning lead</span></div>
+        <div class="stat"><b id="s3">–</b><span>fading waves warned</span></div>
+        <div class="stat"><b id="s4">–</b><span>merge alarms right</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="note">Vertical axis: mile 58.7 (bottom) to 62.7 (top); waves move upstream, so they rise over time. A forecast is made every few seconds per wave from the past only. "Warned" = a correct alarm in the minute before the event, counted for waves still tracked in that minute; "merge alarms right" = share of 60 s merge forecasts that came true. Data: I-24 MOTION; CEE 598 project, WIG model, test day held out.</p>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const CL=["remain","merge","dissipate"];
+let D,img,T,play=false,model=0,sel=null,showF=false,last=0;
+const cv=$("cv"),fig=$("fig"),ctx=cv.getContext("2d");
+const col=k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+fetch("demo.json").then(r=>r.json()).then(d=>{D=d;init();}).catch(()=>{$("ws").textContent="Could not load the data.";});
+function init(){
+  const raw=atob(D.speed),nt=D.nt,nx=D.nx,oc=document.createElement("canvas");oc.width=nt;oc.height=nx;
+  const oct=oc.getContext("2d"),id=oct.createImageData(nt,nx);
+  const stops=[[0,[11,43,82]],[.35,[37,125,224]],[.7,[169,205,245]],[1,[255,255,255]]];
+  for(let t=0;t<nt;t++)for(let x=0;x<nx;x++){
+    const v=raw.charCodeAt(t*nx+x)/255;let i=0;while(i<stops.length-2&&v>stops[i+1][0])i++;
+    const [a,ca]=stops[i],[b,cb]=stops[i+1],f=Math.min(1,Math.max(0,(v-a)/(b-a))),p=((nx-1-x)*nt+t)*4;
+    for(let c=0;c<3;c++)id.data[p+c]=ca[c]+(cb[c]-ca[c])*f;id.data[p+3]=255;}
+  oct.putImageData(id,0,0);img=oc;
+  D.byW={};D.f.forEach(r=>{(D.byW[r[0]]=D.byW[r[0]]||[]).push(r)});
+  T=D.t0+8*60;$("slider").max=D.t1-D.t0;$("slider").value=T-D.t0;
+  const ok=D.waves.filter(w=>w.end=="merge"&&evalW(w)?.lead!=null).sort((a,b)=>(b.byLen=(D.byW[b.id]||[]).length)-(a.byLen=(D.byW[a.id]||[]).length));
+  sel=ok[0]||D.waves[0];T=Math.max(D.t0,Math.min(D.t1,sel.te+20));$("slider").value=T-D.t0;
+  new ResizeObserver(draw).observe(fig);draw();detail();stats();
+}
+const X=t=>(t-D.t0)/(D.t1-D.t0)*cv.width, Y=x=>(1-(x-D.x0)/(D.x1-D.x0))*cv.height;
+const P=r=>r.slice(4+model*3,7+model*3), arg=p=>p.indexOf(Math.max(...p));
+function cur(w){const a=D.byW[w.id];if(!a)return null;let best=null;for(const r of a){if(r[1]<=T&&r[1]>T-12)best=r;if(r[1]>T)break}return best}
+function draw(){
+  if(!D)return;const dpr=devicePixelRatio||1;cv.width=fig.clientWidth*dpr;cv.height=fig.clientHeight*dpr;
+  ctx.imageSmoothingEnabled=true;ctx.drawImage(img,0,0,cv.width,cv.height);
+  const xc=X(T),cm={1:col("--merge"),2:col("--diss"),0:col("--rem")};
+  ctx.fillStyle="rgba(11,20,40,"+(showF?.25:.62)+")";ctx.fillRect(xc,0,cv.width-xc,cv.height);
+  ctx.lineCap="round";
+  for(const w of D.waves){
+    const isS=sel&&w.id==sel.id;
+    ctx.beginPath();let on=false;
+    for(let i=0;i<w.t.length;i++){if(w.t[i]>T&&!showF)break;const px=X(w.t[i]),py=Y(w.x[i]);on?ctx.lineTo(px,py):ctx.moveTo(px,py);on=true}
+    ctx.strokeStyle=isS?"#fff":"rgba(255,255,255,.55)";ctx.lineWidth=(isS?3:1.4)*dpr;ctx.stroke();
+    if(w.end=="merge"&&w.te<=T){const px=X(w.te),py=Y(w.x[w.x.length-1]);ctx.strokeStyle=cm[1];ctx.lineWidth=2.5*dpr;const s=6*dpr;
+      ctx.beginPath();ctx.moveTo(px-s,py-s);ctx.lineTo(px+s,py+s);ctx.moveTo(px+s,py-s);ctx.lineTo(px-s,py+s);ctx.stroke();}
+    const r=cur(w);if(r){const k=arg(P(r));ctx.beginPath();ctx.arc(X(r[1]),Y(r[2]),(k?7:4.5)*dpr,0,7);ctx.fillStyle=cm[k];ctx.fill();ctx.lineWidth=1.5*dpr;ctx.strokeStyle="#fff";ctx.stroke();}
+  }
+  ctx.strokeStyle="#fff";ctx.lineWidth=1.5*dpr;ctx.setLineDash([5*dpr,4*dpr]);ctx.beginPath();ctx.moveTo(xc,0);ctx.lineTo(xc,cv.height);ctx.stroke();ctx.setLineDash([]);
+  const s=Math.round(T)%86400;$("clock").textContent=`${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+}
+function evalW(w){const c=w.end=="merge"?1:w.end=="dissipate"?2:0;if(!c)return null;
+  const a=(D.byW[w.id]||[]).filter(r=>r[1]>=w.te-60&&r[1]<w.te&&arg(P(r))==c);return {c,lead:a.length?w.te-a[0][1]:null}}
+function stats(){
+  if(!D)return;const done=D.waves.filter(w=>w.te<=T&&(w.end=="merge"||w.end=="dissipate")&&(D.byW[w.id]||[]).some(r=>r[1]>=w.te-60));
+  const m=done.filter(w=>w.end=="merge").map(evalW),d=done.filter(w=>w.end=="dissipate").map(evalW);
+  const L=[...m,...d].filter(e=>e.lead!=null).map(e=>e.lead).sort((a,b)=>a-b);
+  $("s1").textContent=m.length?`${m.filter(e=>e.lead!=null).length} / ${m.length}`:"–";
+  $("s3").textContent=d.length?`${d.filter(e=>e.lead!=null).length} / ${d.length}`:"–";
+  $("s2").textContent=L.length?`${L[Math.floor(L.length/2)]} s`:"–";
+  const al=D.f.filter(r=>r[1]<=T&&r[3]>=0&&arg(P(r))==1);
+  $("s4").textContent=al.length?`${Math.round(100*al.filter(r=>r[3]==1).length/al.length)}%`:"–";
+  $("sm").textContent=`Model: ${["WIG","GRU (no neighbours)","Logistic regression"][model]} · 7:05 to the clock`;
+}
+function detail(){
+  const svg=$("wsvg"),W=svg.clientWidth||400,H=svg.clientHeight||200;if(!sel){svg.innerHTML="";return}
+  const a=D.byW[sel.id]||[],e=evalW(sel),end={merge:"merged",dissipate:"faded out",censored:"left the view",split:"split"}[sel.end]||sel.end;
+  $("wt").textContent=`This wave ${end}`;
+  $("ws").textContent=e?(e.lead!=null?`${["WIG","GRU","Logistic reg."][model]} warned ${e.lead} s before it ${end}.`:`${["WIG","GRU","Logistic reg."][model]} did not warn in the last minute.`):"No merge or fade to forecast for this wave.";
+  if(!a.length){svg.innerHTML="";return}
+  const m={l:40,r:14,t:12,b:26},ta=a[0][1],tb=Math.max(a[a.length-1][1],sel.te),sx=t=>m.l+(t-ta)/(tb-ta||1)*(W-m.l-m.r),sy=p=>m.t+(1-p/100)*(H-m.t-m.b);
+  const line=(k,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${a.map(r=>sx(r[1]).toFixed(1)+","+sy(P(r)[k]).toFixed(1)).join(" ")}"/>`;
+  const yt=[0,50,100].map(v=>`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${sy(v)+4}" text-anchor="end">${v}%</text>`).join("");
+  const xe=sx(sel.te),xT=Math.min(Math.max(sx(T),m.l),W-m.r);
+  svg.innerHTML=yt+`<rect x="${sx(sel.te-60)}" y="${m.t}" width="${Math.max(0,xe-sx(sel.te-60))}" height="${H-m.t-m.b}" fill="var(--rule)" opacity=".6"/>`+
+    line(2,"var(--diss)")+line(1,"var(--merge)")+
+    `<line x1="${xe}" x2="${xe}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" stroke-width="1.5"/><text x="${xe-4}" y="${H-8}" text-anchor="end">${end}</text>`+
+    `<line x1="${xT}" x2="${xT}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink2)" stroke-dasharray="4 3"/>`;
+}
+function setT(t){T=Math.max(D.t0,Math.min(D.t1,t));$("slider").value=Math.round(T-D.t0);draw();stats();detail()}
+function loop(ts){if(!play)return;const dt=last?(ts-last)/1000:0;last=ts;setT(T+dt*30);if(T>=D.t1){play=false;$("play").textContent="▶ Play";$("play").setAttribute("aria-pressed","false")}requestAnimationFrame(loop)}
+$("play").onclick=()=>{if(!D)return;if(T>=D.t1)T=D.t0;play=!play;last=0;$("play").textContent=play?"❚❚ Pause":"▶ Play";$("play").setAttribute("aria-pressed",play);if(play)requestAnimationFrame(loop)};
+$("slider").oninput=e=>{if(D)setT(D.t0+ +e.target.value)};
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{model=+b.dataset.m;document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b));draw();stats();detail()});
+$("fut").onchange=e=>{showF=e.target.checked;draw()};
+fig.addEventListener("click",ev=>{if(!D)return;const r=fig.getBoundingClientRect(),dpr=devicePixelRatio||1,px=(ev.clientX-r.left)*dpr,py=(ev.clientY-r.top)*dpr;let best=null,bd=1e9;
+  for(const w of D.waves)for(let i=0;i<w.t.length;i++){if(w.t[i]>T&&!showF)break;const d=(X(w.t[i])-px)**2+(Y(w.x[i])-py)**2;if(d<bd){bd=d;best=w}}
+  if(best&&bd<(22*dpr)**2){sel=best;draw();detail()}});
+new ResizeObserver(()=>detail()).observe($("wfig"));
+}
+</script>
+
+</body></html>
